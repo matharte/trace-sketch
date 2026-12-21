@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=20261221-3">
 </head>
 <body>
 
@@ -38,7 +38,6 @@
   </header>
 
   <section class="hero">
-    <p class="eyebrow">AR DRAWING · 따라 그리기</p>
     <h1 class="hero-title">종이 위에<br>도안을 비춰 그려요.</h1>
     <p class="lede">휴대폰 카메라로 종이를 비추고, 그 위에 도안을 겹쳐 보여 줘요. 사진은 어디에도 올리지 않고 이 기기 안에서만 처리돼요.</p>
     <button type="button" id="btn-start" class="cta">
@@ -67,122 +66,16 @@
 
   <hr class="rule">
 
-  <section class="block" aria-labelledby="h-samples">
+  <section class="block" aria-labelledby="h-recent">
     <div class="section-head">
-      <h2 id="h-samples" class="h2">샘플 도안</h2>
-      <span class="section-sub">눌러서 바로 시작</span>
+      <h2 id="h-recent" class="h2">최근 사용한 도안</h2>
+      <button type="button" id="recent-clear" class="section-clear" hidden>전체 비우기</button>
     </div>
-    <div class="sample-grid" id="sample-grid">
-
-      <button type="button" class="sample" data-name="트리 오너먼트" data-sample="ornament">
-        <svg class="tpl" viewBox="0 0 600 600" fill="none" stroke="#1C1B19" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="300" cy="112" r="26"/>
-          <path d="M262 150h76v24a16 16 0 0 1-16 16h-44a16 16 0 0 1-16-16z"/>
-          <path d="M270 168h60"/>
-          <circle cx="300" cy="322" r="150"/>
-          <path d="M300 205 350 278H250z"/>
-          <path d="M300 255 372 348H228z"/>
-          <path d="M300 310 395 425H205z"/>
-          <path d="M300 425v24"/>
-          <circle cx="270" cy="377" r="8"/>
-          <circle cx="334" cy="385" r="8"/>
-          <circle cx="300" cy="330" r="7"/>
-          <circle cx="256" cy="322" r="6"/>
-          <circle cx="347" cy="314" r="6"/>
-        </svg>
-        <span>트리 오너먼트</span>
-      </button>
-
-      <button type="button" class="sample" data-name="루돌프 오너먼트" data-sample="rudolph">
-        <svg class="tpl" viewBox="0 0 600 600" fill="none" stroke="#1C1B19" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M244 262c0-44-18-80-58-102"/>
-          <path d="M228 208c-20-4-37-18-46-38"/>
-          <path d="M238 232c18-14 28-32 27-56"/>
-          <path d="M356 262c0-44 18-80 58-102"/>
-          <path d="M372 208c20-4 37-18 46-38"/>
-          <path d="M362 232c-18-14-28-32-27-56"/>
-          <path d="M218 304c-42-16-68-2-70 18-2 20 24 30 56 26"/>
-          <path d="M382 304c42-16 68-2 70 18 2 20-24 30-56 26"/>
-          <path d="M300 252c-58 0-94 48-94 108 0 58 40 110 94 110s94-52 94-110c0-60-36-108-94-108z"/>
-          <circle cx="262" cy="350" r="10"/>
-          <circle cx="338" cy="350" r="10"/>
-          <circle cx="300" cy="404" r="30"/>
-          <path d="M286 394c4-5 10-8 16-8"/>
-          <path d="M300 434v14"/>
-          <path d="M300 448c-8 10-18 12-28 6"/>
-          <path d="M300 448c8 10 18 12 28 6"/>
-          <circle cx="238" cy="400" r="4"/>
-          <circle cx="250" cy="416" r="4"/>
-          <circle cx="362" cy="400" r="4"/>
-          <circle cx="350" cy="416" r="4"/>
-        </svg>
-        <span>루돌프 오너먼트</span>
-      </button>
-
-      <button type="button" class="sample" data-name="토끼" data-sample="rabbit">
-        <svg class="tpl" viewBox="0 0 600 600" fill="none" stroke="#1C1B19" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M250 214c-24-70-22-136 4-142 28-6 34 58 30 140"/>
-          <path d="M350 214c24-70 22-136-4-142-28-6-34 58-30 140"/>
-          <path d="M262 190c-14-46-12-86 2-90 14-4 18 36 16 88"/>
-          <path d="M338 190c14-46 12-86-2-90-14-4-18 36-16 88"/>
-          <circle cx="300" cy="304" r="112"/>
-          <circle cx="260" cy="294" r="10"/>
-          <circle cx="340" cy="294" r="10"/>
-          <path d="M287 326c8-7 18-7 26 0-3 9-9 14-13 14s-10-5-13-14z"/>
-          <path d="M300 340v10"/>
-          <path d="M300 350c-8 12-20 14-30 6"/>
-          <path d="M300 350c8 12 20 14 30 6"/>
-          <path d="M204 316 160 304"/>
-          <path d="M204 332 158 332"/>
-          <path d="M206 348 166 358"/>
-          <path d="M396 316 440 304"/>
-          <path d="M396 332 442 332"/>
-          <path d="M394 348 434 358"/>
-          <circle cx="232" cy="342" r="4"/>
-          <circle cx="368" cy="342" r="4"/>
-        </svg>
-        <span>토끼</span>
-      </button>
-
-      <button type="button" class="sample" data-name="별과 달" data-sample="starmoon">
-        <svg class="tpl" viewBox="0 0 600 600" fill="none" stroke="#1C1B19" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M404 168A166 166 0 1 0 404 432A132 132 0 0 1 404 168Z"/>
-          <path d="M446 106Q446 128 468 128Q446 128 446 150Q446 128 424 128Q446 128 446 106Z"/>
-          <path d="M478 264Q478 282 496 282Q478 282 478 300Q478 282 460 282Q478 282 478 264Z"/>
-          <path d="M428 392Q428 408 444 408Q428 408 428 424Q428 408 412 408Q428 408 428 392Z"/>
-          <path d="M466 346Q466 356 476 356Q466 356 466 366Q466 356 456 356Q466 356 466 346Z"/>
-          <circle cx="300" cy="96" r="5"/>
-          <circle cx="110" cy="480" r="5"/>
-          <circle cx="500" cy="530" r="5"/>
-        </svg>
-        <span>별과 달</span>
-      </button>
-
-      <button type="button" class="sample" data-name="꽃 한 송이" data-sample="flower">
-        <svg class="tpl" viewBox="0 0 600 600" fill="none" stroke="#1C1B19" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <ellipse cx="300" cy="168" rx="34" ry="72" transform="rotate(0 300 250)"/>
-          <ellipse cx="300" cy="168" rx="34" ry="72" transform="rotate(45 300 250)"/>
-          <ellipse cx="300" cy="168" rx="34" ry="72" transform="rotate(90 300 250)"/>
-          <ellipse cx="300" cy="168" rx="34" ry="72" transform="rotate(135 300 250)"/>
-          <ellipse cx="300" cy="168" rx="34" ry="72" transform="rotate(180 300 250)"/>
-          <ellipse cx="300" cy="168" rx="34" ry="72" transform="rotate(225 300 250)"/>
-          <ellipse cx="300" cy="168" rx="34" ry="72" transform="rotate(270 300 250)"/>
-          <ellipse cx="300" cy="168" rx="34" ry="72" transform="rotate(315 300 250)"/>
-          <circle cx="300" cy="250" r="40"/>
-          <circle cx="286" cy="240" r="4"/>
-          <circle cx="314" cy="244" r="4"/>
-          <circle cx="300" cy="266" r="4"/>
-          <path d="M300 292c0 96-4 170 2 250"/>
-          <path d="M299 430c-44-30-82-18-100 4 30 28 68 24 100 10"/>
-          <path d="M302 462c40-26 78-16 98 6-28 26-66 22-98 8"/>
-        </svg>
-        <span>꽃 한 송이</span>
-      </button>
-
-    </div>
+    <div class="recent-strip" id="recent-strip" hidden></div>
+    <p class="recent-empty" id="recent-empty" hidden>아직 불러온 도안이 없어요</p>
   </section>
 
-  <footer class="landing-foot">사진과 카메라 영상은 저장하거나 전송하지 않아요.</footer>
+  <footer class="landing-foot">사진과 카메라 영상은 서버로 전송하지 않아요. 최근 도안은 이 기기 안에만 저장돼요.</footer>
 </main>
 
 <!-- shared file picker -->
@@ -246,8 +139,8 @@
         <span>붙여넣기</span>
       </button>
     </div>
-    <p class="sheet-sub">샘플 도안</p>
-    <div class="sheet-samples" id="sheet-samples"></div>
+    <p class="sheet-sub" id="sheet-recent-label" hidden>최근 사용한 도안</p>
+    <div class="sheet-recent" id="sheet-recent" hidden></div>
   </section>
 
   <section class="dock" id="dock" aria-label="트레이싱 도구">
@@ -317,6 +210,6 @@
   </div>
 </div>
 
-<script src="js/app.js"></script>
+<script src="js/app.js?v=20261221-3"></script>
 </body>
 </html>
