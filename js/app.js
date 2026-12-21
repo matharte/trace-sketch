@@ -53,8 +53,6 @@
     btnLock: $('#btn-lock'),
     btnReset: $('#btn-reset'),
     btnChange: $('#btn-change'),
-    pinSearch: $('#pin-search'),
-    pinQuery: $('#pin-query'),
     sampleGrid: $('#sample-grid'),
   };
 
@@ -917,15 +915,6 @@
   });
 
   $$('.js-paste').forEach((b) => b.addEventListener('click', pasteFromClipboard));
-
-  els.pinSearch.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const q = els.pinQuery.value.trim();
-    const url = q
-      ? 'https://www.pinterest.com/search/pins/?q=' + encodeURIComponent(q)
-      : 'https://www.pinterest.com/';
-    window.open(url, '_blank', 'noopener');
-  });
 
   // sample templates (landing)
   $$('.sample', els.sampleGrid).forEach((btn) => {
