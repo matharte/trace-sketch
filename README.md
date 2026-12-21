@@ -3,7 +3,7 @@
 종이 위에 휴대폰 카메라를 비추고, 따라 그리고 싶은 도안을 그 위에 겹쳐 보여 주는 AR 따라 그리기 웹앱입니다.
 모든 처리는 브라우저(기기) 안에서만 이루어지며, 사진과 카메라 영상은 어디에도 저장·전송되지 않습니다. 백엔드·외부 CDN 없이 순수 HTML/CSS/JS로 동작합니다.
 
-- 라이브: https://scalaria1225.github.io/trace-sketch/
+- 라이브: https://matharte.github.io/trace-sketch/
 
 ## 기능
 
@@ -34,3 +34,4 @@ icons/                앱 아이콘 (SVG + PNG 192/512/180)
 manifest.webmanifest  PWA 설정
 robots.txt            검색 제외
 ```
+
