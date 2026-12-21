@@ -27,7 +27,11 @@
   const dropVeil    = $('#drop-veil');
   const sheet       = $('#sheet');
   const sheetBackdrop = $('#sheet-backdrop');
-  const sheetSamples  = $('#sheet-samples');
+  const recentStrip   = $('#recent-strip');
+  const recentEmpty   = $('#recent-empty');
+  const recentClear   = $('#recent-clear');
+  const sheetRecent   = $('#sheet-recent');
+  const sheetRecentLabel = $('#sheet-recent-label');
   const pasteHelper   = $('#paste-helper');
   const pasteZone     = $('#paste-zone');
   const pasteClose    = $('#paste-close');
@@ -53,7 +57,6 @@
     btnLock: $('#btn-lock'),
     btnReset: $('#btn-reset'),
     btnChange: $('#btn-change'),
-    sampleGrid: $('#sample-grid'),
   };
 
   /* ------------------------------------------------------------
@@ -337,7 +340,7 @@
   }
 
   /* ------------------------------------------------------------
-     Image sources: file / clipboard / SVG sample
+     Image sources: file / clipboard
   ------------------------------------------------------------ */
   function loadImage(src) {
     return new Promise((resolve, reject) => {
@@ -377,6 +380,7 @@
       const img = await loadImage(url);
       adoptImage(img);
       if (okMessage !== false) showToast(okMessage || '도안을 불러왔어요');
+      try { await rememberRecentImage(img, blob); } catch (e) {}
     } catch (err) {
       showToast('이미지를 열 수 없어요. 다른 사진으로 해보세요');
     } finally {
@@ -384,20 +388,377 @@
     }
   }
 
-  async function useSample(svgEl, name) {
+  /* ------------------------------------------------------------
+     Recent images — stored only on this device
+     (IndexedDB preferred; localStorage / memory fallback)
+  ------------------------------------------------------------ */
+  const RECENT_MAX = 6;
+  const RECENT_MAX_SIDE = 1000;
+  const RECENT_DB_NAME = 'trace-sketch-recent';
+  const RECENT_STORE = 'images';
+  const RECENT_LS_KEY = 'trace-sketch-recent-v1';
+
+  let recent = [];               // newest first
+  let recentMode = 'memory';     // 'idb' | 'ls' | 'memory'
+  let recentDb = null;
+  const recentUrls = new Map();  // id -> object URL for thumbnails
+
+  function isRecentRecord(r) {
+    return !!r && typeof r.id === 'string' && typeof r.addedAt === 'number' &&
+      ((typeof Blob !== 'undefined' && r.blob instanceof Blob) ||
+       (typeof r.dataUrl === 'string' && r.dataUrl.length > 0));
+  }
+
+  function openRecentDB() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window) || !window.indexedDB) {
+        reject(new Error('indexedDB unavailable'));
+        return;
+      }
+      let req;
+      try { req = window.indexedDB.open(RECENT_DB_NAME, 1); }
+      catch (err) { reject(err); return; }
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(RECENT_STORE)) {
+          db.createObjectStore(RECENT_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('indexedDB open failed'));
+      req.onblocked = () => reject(new Error('indexedDB blocked'));
+    });
+  }
+
+  function idbGetAll(db) {
+    return new Promise((resolve, reject) => {
+      let tx;
+      try { tx = db.transaction(RECENT_STORE, 'readonly'); }
+      catch (err) { reject(err); return; }
+      const req = tx.objectStore(RECENT_STORE).getAll();
+      req.onsuccess = () => resolve(Array.from(req.result || []));
+      req.onerror = () => reject(req.error || new Error('indexedDB read failed'));
+    });
+  }
+
+  function idbReplaceAll(db, list) {
+    return new Promise((resolve, reject) => {
+      let tx;
+      try { tx = db.transaction(RECENT_STORE, 'readwrite'); }
+      catch (err) { reject(err); return; }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('indexedDB write failed'));
+      tx.onabort = () => reject(tx.error || new Error('indexedDB write aborted'));
+      try {
+        const store = tx.objectStore(RECENT_STORE);
+        store.clear();
+        for (const r of list) {
+          if (!r.blob) continue;
+          store.put({
+            id: r.id,
+            hash: r.hash,
+            addedAt: r.addedAt,
+            w: r.w,
+            h: r.h,
+            type: r.type,
+            blob: r.blob,
+          });
+        }
+      } catch (err) {
+        try { tx.abort(); } catch (e) {}
+        reject(err);
+      }
+    });
+  }
+
+  function canUseLocalStorage() {
     try {
-      const clone = svgEl.cloneNode(true);
-      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      clone.setAttribute('width', '1024');
-      clone.setAttribute('height', '1024');
-      clone.removeAttribute('class');
-      const xml = new XMLSerializer().serializeToString(clone);
-      const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+      const k = RECENT_LS_KEY + '-probe';
+      window.localStorage.setItem(k, '1');
+      window.localStorage.removeItem(k);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function blobToDataURL(blob) {
+    return new Promise((resolve) => {
+      try {
+        const fr = new FileReader();
+        fr.onload = () => resolve(typeof fr.result === 'string' ? fr.result : '');
+        fr.onerror = () => resolve('');
+        fr.readAsDataURL(blob);
+      } catch (err) { resolve(''); }
+    });
+  }
+
+  async function loadRecent() {
+    try {
+      const db = await openRecentDB();
+      try {
+        const all = await idbGetAll(db);
+        recentDb = db;
+        recentMode = 'idb';
+        recent = all.filter(isRecentRecord)
+          .sort((a, b) => b.addedAt - a.addedAt)
+          .slice(0, RECENT_MAX);
+        return;
+      } catch (err) {
+        try { db.close(); } catch (e) {}
+      }
+    } catch (err) { /* blocked / private mode → fall through */ }
+
+    if (canUseLocalStorage()) {
+      try {
+        const raw = window.localStorage.getItem(RECENT_LS_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        recent = Array.isArray(arr)
+          ? arr.filter(isRecentRecord).sort((a, b) => b.addedAt - a.addedAt).slice(0, RECENT_MAX)
+          : [];
+        recentMode = 'ls';
+        return;
+      } catch (err) { /* corrupt entry → start clean */ }
+    }
+    recent = [];
+    recentMode = 'memory';
+  }
+
+  async function saveRecent() {
+    if (recentMode === 'idb' && recentDb) {
+      try {
+        await idbReplaceAll(recentDb, recent);
+        return;
+      } catch (err) {
+        try { recentDb.close(); } catch (e) {}
+        recentDb = null;
+        recentMode = canUseLocalStorage() ? 'ls' : 'memory';
+      }
+    }
+    if (recentMode === 'ls') {
+      try {
+        const list = [];
+        for (const r of recent) {
+          const dataUrl = r.dataUrl || (r.blob ? await blobToDataURL(r.blob) : '');
+          if (!dataUrl) continue;
+          list.push({ id: r.id, hash: r.hash, addedAt: r.addedAt, w: r.w, h: r.h, type: r.type, dataUrl });
+        }
+        window.localStorage.setItem(RECENT_LS_KEY, JSON.stringify(list));
+        recent = list;
+        return;
+      } catch (err) {
+        recentMode = 'memory';
+      }
+    }
+  }
+
+  async function hashBlob(blob) {
+    try {
+      if (window.crypto && window.crypto.subtle && typeof blob.arrayBuffer === 'function') {
+        const buf = await blob.arrayBuffer();
+        const digest = await window.crypto.subtle.digest('SHA-256', buf);
+        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+      }
+    } catch (err) { /* fall through to byte hash */ }
+    try {
+      const buf = await blob.arrayBuffer();
+      const u8 = new Uint8Array(buf);
+      let h1 = 2166136261, h2 = 5381;
+      for (let i = 0; i < u8.length; i++) {
+        h1 = Math.imul(h1 ^ u8[i], 16777619) >>> 0;
+        h2 = (Math.imul(h2, 33) + u8[i]) >>> 0;
+      }
+      return 'b' + u8.length.toString(16) + '-' + h1.toString(16) + '-' + h2.toString(16);
+    } catch (err) {
+      return 'r' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+    }
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise((resolve) => {
+      try {
+        canvas.toBlob((b) => resolve(b || null), type, quality);
+      } catch (err) { resolve(null); }
+    });
+  }
+
+  async function compressRecentImage(img) {
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    if (!natW || !natH) return null;
+    const k = Math.min(1, RECENT_MAX_SIDE / Math.max(natW, natH));
+    const w = Math.max(1, Math.round(natW * k));
+    const h = Math.max(1, Math.round(natH * k));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+
+    let hasAlpha = false;
+    try {
+      const data = ctx.getImageData(0, 0, w, h).data;
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i] < 250) { hasAlpha = true; break; }
+      }
+    } catch (err) { hasAlpha = !!(img.src && img.src.startsWith('data:image/png')); }
+
+    let blob = null;
+    if (hasAlpha) {
+      blob = await canvasToBlob(c, 'image/png');
+    } else {
+      blob = await canvasToBlob(c, 'image/jpeg', 0.85) || await canvasToBlob(c, 'image/png');
+    }
+    if (!blob) return null;
+    return { blob, w, h };
+  }
+
+  async function rememberRecentImage(img, sourceBlob) {
+    try {
+      const packed = await compressRecentImage(img);
+      if (!packed) return;
+      const hash = sourceBlob ? await hashBlob(sourceBlob) : 'img-' + Date.now().toString(36);
+      const rec = {
+        id: hash,
+        hash,
+        addedAt: Date.now(),
+        w: packed.w,
+        h: packed.h,
+        type: packed.blob.type,
+      };
+      if (recentMode === 'ls') rec.dataUrl = await blobToDataURL(packed.blob);
+      else rec.blob = packed.blob;
+      recent = [rec, ...recent.filter((r) => r.id !== hash)].slice(0, RECENT_MAX);
+      await saveRecent();
+      renderRecent();
+    } catch (err) { /* storage is a convenience; never break loading */ }
+  }
+
+  async function touchRecent(id) {
+    const idx = recent.findIndex((r) => r.id === id);
+    if (idx < 0) return;
+    if (idx > 0) {
+      const [rec] = recent.splice(idx, 1);
+      rec.addedAt = Date.now();
+      recent.unshift(rec);
+    } else {
+      recent[0].addedAt = Date.now();
+    }
+    await saveRecent();
+    renderRecent();
+  }
+
+  async function removeRecent(id) {
+    recent = recent.filter((r) => r.id !== id);
+    await saveRecent();
+    renderRecent();
+  }
+
+  async function clearRecent() {
+    recent = [];
+    await saveRecent();
+    renderRecent();
+  }
+
+  function recentSourceUrl(rec) {
+    if (rec.dataUrl) return rec.dataUrl;
+    if (!rec.blob) return '';
+    let u = recentUrls.get(rec.id);
+    if (!u) {
+      u = URL.createObjectURL(rec.blob);
+      recentUrls.set(rec.id, u);
+    }
+    return u;
+  }
+
+  function revokeRecentUrls() {
+    recentUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (e) {} });
+    recentUrls.clear();
+  }
+
+  function makeRemoveButton(id) {
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'recent-remove';
+    rm.dataset.recentRemove = id;
+    rm.setAttribute('aria-label', '최근 도안에서 지우기');
+    rm.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    return rm;
+  }
+
+  function renderRecent() {
+    revokeRecentUrls();
+    const has = recent.length > 0;
+
+    if (recentStrip) {
+      recentStrip.innerHTML = '';
+      recentStrip.hidden = !has;
+      recent.forEach((rec) => {
+        const url = recentSourceUrl(rec);
+        if (!url) return;
+        const item = document.createElement('div');
+        item.className = 'recent-item';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'recent-thumb';
+        btn.dataset.recentId = rec.id;
+        btn.setAttribute('aria-label', '최근 도안 불러오기');
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        img.decoding = 'async';
+        btn.appendChild(img);
+        item.appendChild(btn);
+        item.appendChild(makeRemoveButton(rec.id));
+        recentStrip.appendChild(item);
+      });
+    }
+    if (recentEmpty) recentEmpty.hidden = has;
+    if (recentClear) recentClear.hidden = !has;
+
+    if (sheetRecent) {
+      sheetRecent.innerHTML = '';
+      sheetRecent.hidden = !has;
+      recent.forEach((rec) => {
+        const url = recentSourceUrl(rec);
+        if (!url) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sheet-recent-item';
+        btn.dataset.recentId = rec.id;
+        btn.setAttribute('aria-label', '최근 도안 불러오기');
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        img.decoding = 'async';
+        btn.appendChild(img);
+        sheetRecent.appendChild(btn);
+      });
+    }
+    if (sheetRecentLabel) sheetRecentLabel.hidden = !has;
+  }
+
+  async function useRecent(id) {
+    const rec = recent.find((r) => r.id === id);
+    if (!rec) return;
+    let url = rec.dataUrl || '';
+    let tempUrl = null;
+    if (!url && rec.blob) {
+      tempUrl = URL.createObjectURL(rec.blob);
+      url = tempUrl;
+    }
+    if (!url) return;
+    try {
       const img = await loadImage(url);
       adoptImage(img);
-      showToast((name || '샘플') + ' 도안을 불러왔어요');
+      showToast('최근 도안을 불러왔어요');
+      await touchRecent(id);
     } catch (err) {
-      showToast('도안을 불러오지 못했어요');
+      showToast('이미지를 열 수 없어요. 다른 사진으로 해보세요');
+    } finally {
+      if (tempUrl) URL.revokeObjectURL(tempUrl);
     }
   }
 
@@ -916,24 +1277,28 @@
 
   $$('.js-paste').forEach((b) => b.addEventListener('click', pasteFromClipboard));
 
-  // sample templates (landing)
-  $$('.sample', els.sampleGrid).forEach((btn) => {
-    btn.addEventListener('click', () => {
-      useSample(btn.querySelector('svg'), btn.dataset.name);
+  // recent images (stored on this device only)
+  if (recentStrip) {
+    recentStrip.addEventListener('click', (e) => {
+      const rm = e.target.closest('[data-recent-remove]');
+      if (rm) {
+        e.preventDefault();
+        e.stopPropagation();
+        removeRecent(rm.dataset.recentRemove);
+        return;
+      }
+      const th = e.target.closest('[data-recent-id]');
+      if (th) useRecent(th.dataset.recentId);
     });
-    // sheet thumbnails
-    const sb = document.createElement('button');
-    sb.type = 'button';
-    sb.className = 'sheet-sample';
-    sb.title = btn.dataset.name;
-    sb.setAttribute('aria-label', btn.dataset.name);
-    sb.innerHTML = btn.querySelector('svg').outerHTML;
-    sb.addEventListener('click', () => {
-      closeSheet();
-      useSample(btn.querySelector('svg'), btn.dataset.name);
+  }
+  if (recentClear) recentClear.addEventListener('click', () => clearRecent());
+  if (sheetRecent) {
+    sheetRecent.addEventListener('click', (e) => {
+      const th = e.target.closest('[data-recent-id]');
+      if (th) useRecent(th.dataset.recentId);
     });
-    sheetSamples.appendChild(sb);
-  });
+  }
+  loadRecent().then(renderRecent).catch(() => renderRecent());
 
   // segmented mode
   els.modeOriginal.addEventListener('click', () => {
