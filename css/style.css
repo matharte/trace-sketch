@@ -184,19 +184,6 @@ a{ color:inherit; }
 .import-btn:hover{ background:#E4DFD3; }
 .import-btn:active{ transform:scale(.975); }
 .import-btn .ic{ width:20px; height:20px; }
-.hint-line{
-  margin:11px 2px 0;
-  font-size:12px; color:var(--ink-3);
-  line-height:1.5;
-}
-kbd{
-  font-family:var(--sans);
-  font-size:11px; font-weight:600;
-  background:rgba(255,255,255,.78);
-  border-radius:5px;
-  padding:1px 5px;
-  color:var(--ink-2);
-}
 .paste-helper{
   position:fixed; inset:0; z-index:200;
   display:flex; align-items:center; justify-content:center;
